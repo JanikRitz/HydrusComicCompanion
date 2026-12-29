@@ -1,7 +1,9 @@
 # /// script
 # requires-python = ">=3.10"
 # dependencies = ["requests"]
+# ///
 
+import json
 import os
 import sys
 
@@ -15,35 +17,53 @@ TEST_RUN = os.environ.get("TEST_RUN", "").strip().lower() in {"1", "true", "yes"
 SOURCE_NAMESPACE = "comic:"
 TARGET_NAMESPACE = "title:"
 TAG_SERVICE = "comic"
+TAG_SERVICE_KEY = os.environ.get("HYDRUS_TAG_SERVICE_KEY", "").strip()
 
 
-def api_post(session: requests.Session, endpoint: str, payload: dict) -> dict:
-    response = session.post(f"{API_URL}/api/{endpoint}", json=payload, timeout=60)
+def api_get(session: requests.Session, endpoint: str, params: dict | None = None) -> dict:
+    response = session.get(f"{API_URL}/{endpoint}", params=params, timeout=60)
     response.raise_for_status()
     return response.json()
 
 
-def extract_comic_tags(metadata: dict) -> list[str]:
-    service_tags = metadata.get("tags") or {}
-    comic_service = service_tags.get(TAG_SERVICE)
-    if comic_service is None:
-        return []
+def api_post(session: requests.Session, endpoint: str, payload: dict) -> None:
+    response = session.post(f"{API_URL}/{endpoint}", json=payload, timeout=60)
+    response.raise_for_status()
 
-    found: list[str] = []
 
-    def collect(value: object) -> None:
-        if isinstance(value, str):
-            if value.startswith(SOURCE_NAMESPACE):
-                found.append(value)
-        elif isinstance(value, list):
-            for item in value:
-                collect(item)
-        elif isinstance(value, dict):
-            for item in value.values():
-                collect(item)
+def resolve_tag_service(session: requests.Session) -> tuple[str, str, str]:
+    catalog = api_get(session, "get_services")
+    services = catalog.get("services", catalog)
+    matches = [
+        service
+        for group in services.values()
+        if isinstance(group, list)
+        for service in group
+        if (
+            service["service_key"].lower() == TAG_SERVICE_KEY.lower()
+            if TAG_SERVICE_KEY
+            else service["name"].lower() == TAG_SERVICE
+        )
+    ]
+    if len(matches) != 1:
+        raise ValueError("Expected exactly one matching comic tag service in /get_services.")
+    service = matches[0]
+    service_type = service["type"]
+    if service_type == 5:
+        return service["service_key"], "0", "1"
+    if service_type == 0:
+        return service["service_key"], "2", "4"
+    raise ValueError(f"Unsupported comic tag service type: {service_type}")
 
-    collect(comic_service)
-    return list(dict.fromkeys(found))
+
+def extract_comic_tags(metadata: dict, service_key: str) -> list[str]:
+    storage_tags = metadata["tags"].get(service_key, {}).get("storage_tags", {})
+    return sorted({
+        tag
+        for status in ("0", "2")
+        for tag in storage_tags.get(status, [])
+        if tag.startswith(SOURCE_NAMESPACE)
+    })
 
 
 def main() -> int:
@@ -53,63 +73,54 @@ def main() -> int:
 
     session = requests.Session()
     session.headers["Hydrus-Client-API-Access-Key"] = API_KEY
+    service_key, add_action, remove_action = resolve_tag_service(session)
 
-    search = api_post(
+    search = api_get(
         session,
-        "search_files",
-        {
-            "tags": [f"{SOURCE_NAMESPACE}*"],
-            "tag_service_name": TAG_SERVICE,
-            "file_sort_type": "hash",
-            "file_sort_asc": True,
-        },
+        "get_files/search_files",
+        {"tags": json.dumps([f"{SOURCE_NAMESPACE}*"])},
     )
-    hashes = search.get("hashes") or []
-    if not hashes:
+    file_ids = search["file_ids"]
+    if not file_ids:
         print("No comic:* tags found.")
         return 0
 
-    changes: dict[str, tuple[list[str], list[str]]] = {}
+    changes: dict[int, tuple[list[str], list[str]]] = {}
     batch_size = 100
-    for start in range(0, len(hashes), batch_size):
-        batch = hashes[start : start + batch_size]
-        result = api_post(
+    for start in range(0, len(file_ids), batch_size):
+        batch = file_ids[start : start + batch_size]
+        result = api_get(
             session,
-            "get_file_metadata",
-            {
-                "hashes": batch,
-                "include_current": True,
-                "include_service_names": [TAG_SERVICE],
-            },
+            "get_files/file_metadata",
+            {"file_ids": json.dumps(batch)},
         )
-        for metadata in result.get("metadata") or []:
-            file_hash = metadata.get("hash")
-            if not file_hash:
-                continue
-            source_tags = extract_comic_tags(metadata)
+        for metadata in result["metadata"]:
+            source_tags = extract_comic_tags(metadata, service_key)
             if source_tags:
                 removals = source_tags
                 additions = [TARGET_NAMESPACE + tag[len(SOURCE_NAMESPACE) :] for tag in source_tags]
-                changes[file_hash] = (additions, removals)
+                changes[metadata["file_id"]] = (additions, removals)
 
     print(
         f"{'Would migrate' if TEST_RUN else 'Migrating'} "
         f"{len(changes)} files from comic:* to title:* "
         f"({'TEST_RUN' if TEST_RUN else 'LIVE'})."
     )
-    for file_hash, (additions, removals) in changes.items():
+    for file_id, (additions, removals) in changes.items():
         for source, target in zip(removals, additions):
-            print(f"  {file_hash}: {source} -> {target}")
+            print(f"  {file_id}: {source} -> {target}")
         if not TEST_RUN:
             api_post(
                 session,
                 "add_tags/add_tags",
                 {
-                    "hashes": [file_hash],
-                    "add_tags": additions,
-                    "remove_tags": removals,
-                    "add_service_names": [TAG_SERVICE],
-                    "remove_service_names": [TAG_SERVICE],
+                    "file_ids": [file_id],
+                    "service_keys_to_actions_to_tags": {
+                        service_key: {
+                            add_action: additions,
+                            remove_action: removals,
+                        },
+                    },
                 },
             )
 
