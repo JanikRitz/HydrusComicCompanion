@@ -75,7 +75,7 @@ public sealed class ComicImportService : IComicImportService
         var settings = await _settingsService.GetSettingsAsync(cancellationToken);
         var titleNamespace = kind == CollectionKind.Imageset
             ? NormalizeNamespace(settings.SetNamespace, "set:")
-            : NormalizeNamespace(settings.TitleNamespace, "comic:");
+            : NormalizeNamespace(settings.TitleNamespace, "title:");
         var pageNamespace = kind == CollectionKind.Imageset
             ? NormalizeNamespace(settings.IndexNamespace, "index:")
             : NormalizeNamespace(settings.PageNamespace, "page:");

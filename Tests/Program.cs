@@ -42,17 +42,17 @@ internal static class Program
         var api = new HydrusApiService(http, settings, NullLogger<HydrusApiService>.Instance);
         var sync = new HydrusSyncService(api, factory, settings, NullLogger<HydrusSyncService>.Instance);
         handler.Files.AddRange([
-            File(1, "b", "comic:shared", "set:shared", "volume:2", "chapter:1", "page:1", "index:2", "variant:default"),
-            File(99, "a", "comic:shared", "set:shared", "volume:2", "chapter:1", "page:1", "index:2", "variant:no text", "variant:monochrome"),
+            File(1, "b", "title:shared", "set:shared", "volume:2", "chapter:1", "page:1", "index:2", "variant:default"),
+            File(99, "a", "title:shared", "set:shared", "volume:2", "chapter:1", "page:1", "index:2", "variant:no text", "variant:monochrome"),
             File(3, "c", "set:shared", "index:1", "volume:99", "chapter:99", "page:99"),
             File(4, "0", "set:shared", "page:3", "variant:default"),
             File(5, "z", "set:shared", $"index:{int.MaxValue}"),
             File(6, "y", "set:shared", "index:0"),
-            File(7, "d", "comic:index-only", "index:1"),
+            File(7, "d", "title:index-only", "index:1"),
             File(8, "e", "set:page-only", "page:1"),
-            File(9, "f", "comic:single", "meta:single page comic"),
-            File(10, "u", "comic:shared", "volume:2", "chapter:1"),
-            File(11, "aa", "comic:shared", "volume:2", "chapter:1", "page:1")
+            File(9, "f", "title:single", "meta:single page comic"),
+            File(10, "u", "title:shared", "volume:2", "chapter:1"),
+            File(11, "aa", "title:shared", "volume:2", "chapter:1", "page:1")
         ]);
 
         var discovered = await api.DiscoverCollectionsAsync();
@@ -109,7 +109,7 @@ internal static class Program
         await sync.ApplyMetadataEditAsync(edit);
         var editedTags = handler.Files.Single(file => file.Hash == "a").GetAllStorageTags();
         Check(editedTags.Contains("set:shared") && editedTags.Contains("index:7") && !editedTags.Contains("index:2"), "save replaces imageset index tags");
-        Check(editedTags.Contains("comic:shared") && editedTags.Contains("page:1") && editedTags.Contains("volume:2"), "imageset save preserves comic membership and structure");
+        Check(editedTags.Contains("title:shared") && editedTags.Contains("page:1") && editedTags.Contains("volume:2"), "imageset save preserves comic membership and structure");
         Check(editedTags.Contains("medium:imageset"), "imageset save applies the default imageset medium tag");
         Check(editedTags.Contains("variant:alternate color") && !editedTags.Contains("variant:monochrome"), "save replaces variant attributes");
         imageset = await ReadCollection(factory, "shared", CollectionKind.Imageset);
@@ -126,11 +126,11 @@ internal static class Program
         var imported = await ReadCollection(factory, "new set", CollectionKind.Imageset);
         Check(importedId == imported.Id && ImagesetImage.FromCollection(imported).Single().Index == 4, "imageset import writes tags and refreshes cache");
         var importedTags = handler.Files.Single(file => file.Hash == "c").GetAllStorageTags();
-        Check(importedTags.Contains("set:new set") && !importedTags.Contains("comic:new set") && !importedTags.Contains("index:1"), "imageset import uses set/index and removes stale indices");
+        Check(importedTags.Contains("set:new set") && !importedTags.Contains("title:new set") && !importedTags.Contains("index:1"), "imageset import uses set/index and removes stale indices");
         Check(importedTags.Contains("variant:detail") && importedTags.Contains("variant:color"), "imageset import emits each variant attribute");
 
-        handler.Files.Add(File(23, "migrate-a", "comic:migrate", "volume:1", "chapter:1", "page:1", "medium:comic"));
-        handler.Files.Add(File(24, "migrate-b", "comic:migrate", "volume:1", "chapter:2", "page:1", "medium:comic"));
+        handler.Files.Add(File(23, "migrate-a", "title:migrate", "volume:1", "chapter:1", "page:1", "medium:comic"));
+        handler.Files.Add(File(24, "migrate-b", "title:migrate", "volume:1", "chapter:2", "page:1", "medium:comic"));
         await sync.SyncCollectionAsync("migrate", CollectionKind.Comic);
         var migratingComic = await ReadCollection(factory, "migrate", CollectionKind.Comic);
         var migrationPreparation = await sync.ExtractComicAsync("migrate");
@@ -160,7 +160,7 @@ internal static class Program
         await sync.ApplyMetadataEditAsync(migrationEdit);
         var migratedTagsA = handler.Files.Single(file => file.Hash == "migrate-a").GetAllStorageTags();
         var migratedTagsB = handler.Files.Single(file => file.Hash == "migrate-b").GetAllStorageTags();
-        Check(migratedTagsA.Contains("set:migrate") && migratedTagsA.Contains("index:1") && !migratedTagsA.Contains("comic:migrate") && !migratedTagsA.Contains("chapter:1"), "comic-to-imageset migration swaps title and structural namespaces");
+        Check(migratedTagsA.Contains("set:migrate") && migratedTagsA.Contains("index:1") && !migratedTagsA.Contains("title:migrate") && !migratedTagsA.Contains("chapter:1"), "comic-to-imageset migration swaps title and structural namespaces");
         Check(migratedTagsB.Contains("index:2") && !migratedTagsB.Contains("page:1") && !migratedTagsB.Contains("chapter:2"), "comic-to-imageset migration flattens chaptered page structure into imageset indices");
         Check(migratedTagsA.Contains("medium:imageset") && !migratedTagsA.Contains("medium:comic"), "comic-to-imageset migration swaps medium tags");
         var migratedImageset = await ReadCollection(factory, "migrate", CollectionKind.Imageset);
@@ -172,8 +172,8 @@ internal static class Program
         await sync.SyncCollectionAsync("unnumbered", CollectionKind.Imageset);
         Check(ImagesetImage.FromCollection(await ReadCollection(factory, "unnumbered", CollectionKind.Imageset)).Single().Index is null,
             "unnumbered imagesets do not borrow indices from other tag services");
-        handler.Files.Add(File(21, "fallback-z", "comic:fallback", "page:1", "variant:red"));
-        handler.Files.Add(File(22, "fallback-a", "comic:fallback", "page:1", "variant:blue"));
+        handler.Files.Add(File(21, "fallback-z", "title:fallback", "page:1", "variant:red"));
+        handler.Files.Add(File(22, "fallback-a", "title:fallback", "page:1", "variant:blue"));
         await sync.SyncComicAsync("fallback");
         Check((await ReadCollection(factory, "fallback", CollectionKind.Comic)).Chapters.Single().Pages.Single().Variants.Single(variant => variant.IsDefault).FileHash == "fallback-a",
             "comic fallback uses hash rather than file ID when no default is tagged");
@@ -199,6 +199,19 @@ internal static class Program
         await persistedSettings.SaveSettingsAsync(changed);
         var loadedSettings = await persistedSettings.GetSettingsAsync();
         Check(loadedSettings.SetNamespace == "album:" && loadedSettings.IndexNamespace == "position:" && loadedSettings.TitleNamespace == "book:" && loadedSettings.ComicMediumTag == "medium:graphic novel" && loadedSettings.ImagesetMediumTag == "medium:album", "new namespace and medium tag settings survive persistence");
+        await using (var db = factory.CreateDbContext())
+        {
+            var legacy = await db.HydrusSettings.SingleAsync();
+            legacy.TitleNamespace = "comic:";
+            await db.SaveChangesAsync();
+        }
+        var legacyLoadedSettings = await persistedSettings.GetSettingsAsync();
+        Check(legacyLoadedSettings.TitleNamespace == "title:", "loaded legacy comic title namespace normalizes to title");
+        await using (var db = factory.CreateDbContext())
+        {
+            var stored = await db.HydrusSettings.SingleAsync();
+            Check(stored.TitleNamespace == "comic:", "loading legacy title namespace does not rewrite saved settings");
+        }
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         try
@@ -361,14 +374,14 @@ internal static class Program
 
         var settings = new TestSettings();
         using var handler = new HydrusHandler();
-        var alternate = File(2, "alternate", "comic:original", "page:1", "variant:alternate", "creator:Bjork", "standalone");
+        var alternate = File(2, "alternate", "title:original", "page:1", "variant:alternate", "creator:Bjork", "standalone");
         alternate.Notes[settings.Value.OcrTextNoteName] = "Grüße 100%_[literal]";
-        var cover = File(1, "cover", "comic:original", "page:1", "variant:default");
+        var cover = File(1, "cover", "title:original", "page:1", "variant:default");
         cover.Notes[settings.Value.FullTitleNoteName] = "Zulu %_ Edition";
         var setFile = File(4, "set", "set:original", "index:2");
         setFile.Tags["other"] = new ServiceTagBucket { StorageTags = new() { ["0"] = ["theme:set-exclusive"] } };
         setFile.Notes[settings.Value.OcrTextNoteName] = "Collection OCR 100%";
-        handler.Files.AddRange([cover, alternate, File(3, "alpha", "comic:alpha", "page:1"), setFile,
+        handler.Files.AddRange([cover, alternate, File(3, "alpha", "title:alpha", "page:1"), setFile,
             File(5, "first-image", "set:original", "index:2"), File(6, "a-unnumbered", "set:original", "page:1")]);
         using var hydrusHttp = new HttpClient(handler);
         var api = new HydrusApiService(hydrusHttp, settings, NullLogger<HydrusApiService>.Instance);
@@ -388,7 +401,7 @@ internal static class Program
         var discoveries = 0;
         handler.BeforeSearchAsync = async (raw, token) =>
         {
-            if (!raw.Contains("comic:*", StringComparison.Ordinal) || !raw.Contains("page:*", StringComparison.Ordinal))
+            if (!raw.Contains("title:*", StringComparison.Ordinal) || !raw.Contains("page:*", StringComparison.Ordinal))
                 return;
 
             if (Interlocked.Increment(ref discoveries) == 1)
@@ -723,7 +736,7 @@ internal static class Program
         var cached = await ReadCollection(factory, "duplicate king", CollectionKind.Comic);
         var variant = cached.Chapters.Single().Pages.Single().Variants.Single();
         Check(variant.FileHash == "king" && variant.MimeType == "image/png" && cached.CoverFileHash == "king", "recovery caches the king hash, MIME and cover rather than the uploaded image");
-        Check(handler.Files.Single(file => file.Hash == "king").GetAllStorageTags().Contains("comic:duplicate king")
+        Check(handler.Files.Single(file => file.Hash == "king").GetAllStorageTags().Contains("title:duplicate king")
             && handler.Files.Single(file => file.Hash == "king").GetAllStorageTags().Contains("keep:this"), "import tags the king and preserves existing tags");
         Check(handler.Files.Single(file => file.Hash == "king").Notes["full title"] == "Full title", "cover notes target the king");
         Check(handler.Files.Single(file => file.Hash == "alternate").GetAllStorageTags().Count == 0

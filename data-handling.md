@@ -50,7 +50,7 @@ The local cache currently includes these tables:
 - `PageVariants` — `PageId`, `FileHash`, `MimeType`, `OcrText`, `IsDefault`, `Label`, `ImageIndex?`
 - `Metadata` — `SeriesId`, `Key`, `Value`
 
-Comics default to the `comic` title namespace and `volume` → `chapter` → `page` ordering. Files sharing a logical page are variants; `variant:default` is preferred, with manual reader switching. Hash ordering provides a deterministic fallback.
+Comics default to the `title:` name namespace and `volume:` → `chapter:` → `page:` ordering. Files sharing a logical page are variants; `variant:default` is preferred, with manual reader switching. Hash ordering provides a deterministic fallback.
 
 In the comic reader, switch to the desired variant and click **Pin variant** to keep its label (case-insensitive) across pages and chapters. Pinning the default follows each page's default instead. If a pinned label is missing, the reader shows the default (or the first deterministically ordered variant), displays a notice, and retains the pin for later pages. Manual switching overrides only the current page visit. When no variant is pinned, navigating forward or backward always shows the page's default (or the first deterministically ordered variant); previous manual selections are not remembered. **Unpin** leaves the displayed image unchanged and restores default selection on subsequent navigation. Unlabeled alternates cannot be pinned. Pins last while reading the same comic; leaving the reader, reloading, or opening another comic clears them. Pinning does not modify Hydrus metadata or cache defaults.
 

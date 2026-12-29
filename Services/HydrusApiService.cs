@@ -58,7 +58,7 @@ public class HydrusApiService : IHydrusApiService
 
         try
         {
-            var titleNamespace = NormalizeNamespace(settings.TitleNamespace, "comic:");
+            var titleNamespace = NormalizeNamespace(settings.TitleNamespace, "title:");
             var pageNamespace = NormalizeNamespace(settings.PageNamespace, "page:");
             var indexNamespace = NormalizeNamespace(settings.IndexNamespace, "index:");
 

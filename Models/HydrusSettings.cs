@@ -12,7 +12,7 @@ public sealed class HydrusSettings
 
     public string TargetFileDomain { get; set; } = "all local files";
 
-    public string TitleNamespace { get; set; } = "comic:";
+    public string TitleNamespace { get; set; } = "title:";
 
     public string SetNamespace { get; set; } = "set:";
 

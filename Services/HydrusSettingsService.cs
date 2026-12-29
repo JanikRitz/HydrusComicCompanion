@@ -28,7 +28,7 @@ public sealed class HydrusSettingsService(
 
         if (stored is null)
         {
-            return settings;
+            return Normalize(settings);
         }
 
         settings.ApiUrl = stored.ApiUrl;
@@ -66,7 +66,7 @@ public sealed class HydrusSettingsService(
             settings.ApiAccessKey = apiAccessKey;
         }
 
-        return settings;
+        return Normalize(settings);
     }
 
     public async Task SaveSettingsAsync(HydrusSettings settings, CancellationToken cancellationToken = default)
@@ -206,7 +206,13 @@ public sealed class HydrusSettingsService(
 
     private static string NormalizeTitleNamespace(HydrusSettings settings)
     {
-        return NormalizeNamespace(settings.TitleNamespace, "comic:");
+        var trimmed = settings.TitleNamespace.Trim();
+        if (trimmed.Equals("comic:", StringComparison.OrdinalIgnoreCase))
+        {
+            return "title:";
+        }
+
+        return NormalizeNamespace(trimmed, "title:");
     }
 
     private static string NormalizeUrl(string value)

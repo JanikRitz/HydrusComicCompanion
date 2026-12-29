@@ -26,7 +26,7 @@
         </MudSelect>
 
         <MudTextField @bind-Value="Mapping.TitleNamespace" Label="Title Namespace" Immediate="true"
-                      Disabled="@IsProcessing" Placeholder="@(Mapping.Kind == CollectionKind.Imageset ? "set:" : "comic:")" />
+                      Disabled="@IsProcessing" Placeholder="@(Mapping.Kind == CollectionKind.Imageset ? "set:" : "title:")" />
         @if (Mapping.Kind == CollectionKind.Comic)
         {
         <MudTextField @bind-Value="Mapping.VolumeNamespace" Label="Volume Namespace" Immediate="true"

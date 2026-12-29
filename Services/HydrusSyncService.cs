@@ -465,7 +465,7 @@ public class HydrusSyncService : IHydrusSyncService
         var minimumPages = mapping.MinimumPages.Value;
         var titlesWithPageCounts = new List<TitleWithPageCount>();
 
-        var titleNamespace = NormalizeNamespace(settings.TitleNamespace, "comic:");
+        var titleNamespace = NormalizeNamespace(settings.TitleNamespace, "title:");
         var pageNamespace = NormalizeNamespace(settings.PageNamespace, "page:");
 
         foreach (var titleName in titleNames)
@@ -511,7 +511,7 @@ public class HydrusSyncService : IHydrusSyncService
 
         if (!string.IsNullOrWhiteSpace(mapping.TitleNamespace))
         {
-            effective.TitleNamespace = NormalizeNamespace(mapping.TitleNamespace, kind == CollectionKind.Imageset ? "set:" : "comic:");
+            effective.TitleNamespace = NormalizeNamespace(mapping.TitleNamespace, kind == CollectionKind.Imageset ? "set:" : "title:");
         }
 
         if (!string.IsNullOrWhiteSpace(mapping.VolumeNamespace))
